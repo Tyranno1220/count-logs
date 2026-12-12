@@ -44,22 +44,57 @@ function render(){
     n[e.key]=(n[e.key]||0)+1;
     return {e,text:`${stamp(e.t)} ${c.name} counting: ${c.base+n[e.key]}${e.note?' '+e.note:''}`};
   });
-  $('chips').replaceChildren(...Object.entries(counters).map(([k,c])=>{
-    const b=document.createElement('button');
-    b.textContent=`${k} ${c.base+(n[k]||0)}`;
-    b.onclick=()=>{$('in').value=k+' ';$('in').focus()};
-    return b;
-  }));
+  const rows=Object.entries(counters).map(([k,c])=>{
+    const count=c.base+(n[k]||0), row=document.createElement('div');
+    row.className='c';
+    row.append(
+      button(`${c.name} counting: ${count}  [${k}]`,()=>{$('in').value=k+' ';$('in').focus()}),
+      button('edit',()=>editCounter(k,c.name,count)));
+    return row;
+  });
+  $('chips').replaceChildren(...rows,button('+ new counter',newCounter));
   const q=$('q').value.toLowerCase().split(/\s+/);
   $('log').replaceChildren(...lines.filter(l=>q.every(w=>(l.text+' '+l.e.device).toLowerCase().includes(w)))
     .reverse().map(l=>{
       const d=document.createElement('div');
       d.className='e'; d.textContent=l.text+(l.e.pending?' *':'');
-      d.ondblclick=()=>{if(confirm('delete this entry?\n'+l.text)) F.deleteDoc(F.doc(db,'users',uid,'entries',l.e.id))};
+      d.ondblclick=()=>editEntry(l.e);
       return d;
     }));
 }
 $('q').oninput=render;
+
+function button(text,fn){
+  const b=document.createElement('button');
+  b.textContent=text; b.onclick=fn; return b;
+}
+// count = the number done so far; base absorbs the difference from logged entries
+function editCounter(k,oldName,oldCount){
+  const name=prompt('full name (without "counting")',oldName);
+  if(name===null) return;
+  const num=prompt('count now',oldCount);
+  if(num===null) return;
+  if(!/^\d+$/.test(num.trim())) return say('the count must be a whole number');
+  save('counters',k,{name:name.trim()||oldName,base:Number(num)-entries.filter(e=>e.key===k).length});
+}
+function newCounter(){
+  const k=(prompt('short name to type, one word')||'').trim().toLowerCase();
+  if(!k) return;
+  if(counters[k]||k==='new'||/[\s\/]/.test(k)) return say('pick an unused single word');
+  editCounter(k,k,0);
+}
+function editEntry(e){
+  const ref=F.doc(db,'users',uid,'entries',e.id);
+  const when=prompt('date and time (clear it to delete)',stamp(e.t));
+  if(when===null) return;
+  if(!when.trim()){ if(confirm('delete this entry?')) F.deleteDoc(ref).catch(x=>say(x.message)); return; }
+  const m=when.trim().match(/^(\d{4})\.(\d\d)\.(\d\d) (\d\d):(\d\d)$/);
+  if(!m) return say('use the form 2026.12.12 19:31');
+  const note=prompt('note',e.note);
+  if(note===null) return;
+  const t=when.trim()===stamp(e.t)?e.t:new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]).getTime();
+  F.updateDoc(ref,{t,note:note.trim()}).catch(x=>say(x.message));
+}
 
 $('in').onkeydown=ev=>{
   if(ev.key!=='Enter') return;
