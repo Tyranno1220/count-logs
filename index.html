@@ -14,19 +14,24 @@ body{margin:0 auto;max-width:720px;padding:16px;background:#000;color:#ddd;font:
 input,button{font:inherit;color:inherit;background:#000;border:1px solid #333;border-radius:2px;padding:8px 10px}
 input{width:100%;margin:6px 0}
 input:focus,button:focus-visible{outline:1px solid #ddd}
-#chips{display:grid;gap:6px;margin:8px 0}
-.c{display:flex;gap:6px}
+#chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px;margin:6px 0 14px;align-items:start}
+.wide{grid-column:1/-1}
+.c{display:flex;gap:4px}
+.c button{padding:3px 8px;touch-action:manipulation;user-select:none}
 .c button:first-child{flex:1;text-align:left}
+.h{max-height:40vh;overflow:auto;padding:4px 8px}
+b{color:#0f0}
 .e{padding:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 #msg{color:#999;min-height:1.5em}
 [hidden]{display:none!important}
 </style>
-<button id="login" hidden>sign in with Google</button>
+<button id="login" hidden>sign in with Google (sworry)</button>
 <div id="app" hidden>
-  <input id="in" placeholder="... counting" autocomplete="off" enterkeyhint="send">
+  <input id="in" placeholder="tetris ?" autocomplete="off" enterkeyhint="send">
   <div id="msg"></div>
-  <div id="chips"></div>
+  <button id="new">+ new count</button> <button id="undo">undo</button>
   <input id="q" type="search" placeholder="search">
+  <div id="chips"></div>
   <div id="log"></div>
   <p><button id="exp">export</button></p>
 </div>
