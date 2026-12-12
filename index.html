@@ -14,7 +14,9 @@ body{margin:0 auto;max-width:720px;padding:16px;background:#000;color:#ddd;font:
 input,button{font:inherit;color:inherit;background:#000;border:1px solid #333;border-radius:2px;padding:8px 10px}
 input{width:100%;margin:6px 0}
 input:focus,button:focus-visible{outline:1px solid #ddd}
-#chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#chips{display:grid;gap:6px;margin:8px 0}
+.c{display:flex;gap:6px}
+.c button:first-child{flex:1;text-align:left}
 .e{padding:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 #msg{color:#999;min-height:1.5em}
 [hidden]{display:none!important}
