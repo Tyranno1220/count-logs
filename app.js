@@ -38,15 +38,25 @@ const stamp=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');
   return `${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
 
 const made=[], taps={};
-let open=null; // counter whose history is showing
+let focus=null, all=false; // counter being viewed; show every entry
 const words=v=>v.toLowerCase().split(/\s+/).filter(Boolean);
 const has=(text,q)=>q.every(w=>text.toLowerCase().includes(w));
 
 function entryLine(l){
   const d=document.createElement('div');
-  d.className='e'; d.textContent=l.text+(l.e.pending?' *':'');
+  d.className='e'; d.textContent=l.short+(l.e.pending?' *':'');
   d.ondblclick=()=>editEntry(l.e);
   return d;
+}
+// date headings, oldest first
+function grouped(list){
+  let day; const out=[];
+  for(const l of list){
+    const d=stamp(l.e.t).slice(0,10);
+    if(d!==day){ out.push({head:(day?'\n':'')+d}); day=d; }
+    out.push(l);
+  }
+  return out;
 }
 function add(key,note=''){
   const ref=F.doc(col('entries'));
@@ -63,7 +73,7 @@ function undo(){
 // one tap: history. two quick taps: +1
 function tap(k){
   if(taps[k]){ clearTimeout(taps[k]); delete taps[k]; return add(k); }
-  taps[k]=setTimeout(()=>{delete taps[k]; open=open===k?null:k; render()},300);
+  taps[k]=setTimeout(()=>{delete taps[k]; focus=focus===k?null:k; render()},300);
 }
 
 function render(){
@@ -71,34 +81,37 @@ function render(){
   lines=entries.map(e=>{
     const c=counters[e.key]||{name:e.key,base:0};
     n[e.key]=(n[e.key]||0)+1;
-    return {e,text:`${stamp(e.t)} ${c.name} counting: ${c.base+n[e.key]}${e.note?' '+e.note:''}`};
+    const body=`${c.name} counting: ${c.base+n[e.key]}${e.note?' '+e.note:''}`;
+    return {e,text:`${stamp(e.t)} ${body}`,short:`${stamp(e.t).slice(11)}    ${body}`};
   });
   const q=words($('q').value), typed=words($('in').value)[0];
-  const found=q.length?lines.filter(l=>has(l.text+' '+l.e.device,q)):lines.slice(-5);
+  if(focus&&!counters[focus]) focus=null;
+  const pool=focus?lines.filter(l=>l.e.key===focus):lines;
+  const found=q.length?pool.filter(l=>has(l.text+' '+l.e.device,q)):(focus||all?pool:pool.slice(-5));
   const rows=Object.entries(counters).map(([k,c])=>({k,c,
     hit:k===typed||(q.length>0&&has(k+' '+c.name,q))}))
-    .filter(r=>!q.length||r.hit||found.some(l=>l.e.key===r.k))
+    .filter(r=>focus?r.k===focus:(!q.length||r.hit||found.some(l=>l.e.key===r.k)))
     .sort((x,y)=>y.hit-x.hit||x.c.name.localeCompare(y.c.name));
   $('chips').replaceChildren(...rows.map(({k,c,hit})=>{
-    const count=c.base+(n[k]||0), box=document.createElement('div'), row=document.createElement('div');
-    box.className=open===k?'box wide':'box'; row.className='c';
+    const count=c.base+(n[k]||0), row=document.createElement('div');
+    row.className='c';
     const main=button('',()=>tap(k));
     if(hit){const m=document.createElement('b');m.textContent='> ';main.append(m)}
     main.append(`${c.name}: ${count}`);
     main.title=k;
     row.append(main,button('✎',()=>editCounter(k,c.name,count)));
-    box.append(row);
-    if(open===k){
-      const h=document.createElement('div'); h.className='h';
-      const own=lines.filter(l=>l.e.key===k).reverse();
-      h.append(...own.map(entryLine));
-      if(!own.length) h.textContent='no entries yet';
-      box.append(h);
-    }
-    return box;
+    return row;
   }));
-  $('log').replaceChildren(...[...found].reverse().map(entryLine));
+  $('back').hidden=!focus;
+  $('all').hidden=!!(focus||q.length);
+  $('all').textContent=all?'show last 5':'show all entries';
+  $('log').replaceChildren(...grouped(found).map(l=>{
+    if(!l.head) return entryLine(l);
+    const h=document.createElement('div'); h.className='e'; h.textContent=l.head; return h;
+  }));
 }
+$('back').onclick=()=>{focus=null;render()};
+$('all').onclick=()=>{all=!all;render()};
 $('q').oninput=render;
 $('in').oninput=render;
 $('new').onclick=newCounter;
@@ -159,8 +172,34 @@ $('in').onkeydown=ev=>{
   $('in').value=''; render();
 };
 
-$('exp').onclick=()=>{
+function download(name,text){
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([lines.map(l=>l.text).join('\n')],{type:'text/plain'}));
-  a.download='counter-log.txt'; a.click();
+  a.href=URL.createObjectURL(new Blob([text+'\n'],{type:'text/plain'}));
+  a.download=`${name} ${stamp(Date.now()).replace(':','-')}.txt`; a.click();
+}
+$('expcounts').onclick=()=>download('counts',Object.entries(counters).map(([k,c])=>
+  `${c.name}: ${c.base+entries.filter(e=>e.key===k).length}`).join('\n'));
+$('explogs').onclick=()=>{
+  if(!lines.length) return say('no entries to export');
+  const gone=lines.map(l=>l.e);
+  download('logs',grouped(lines).map(l=>l.head??l.short).join('\n'));
+  setTimeout(()=>{
+    if(!confirm(`Check the file saved. Delete these ${gone.length} entries for good? Counts stay.`)) return;
+    clearEntries(gone);
+  },1500);
 };
+// deleting entries moves them into each counter's base, in the same batch
+function clearEntries(gone){
+  const base={};
+  for(let i=0;i<gone.length;i+=400){
+    const batch=F.writeBatch(db), touched=new Set();
+    for(const e of gone.slice(i,i+400)){
+      batch.delete(F.doc(db,'users',uid,'entries',e.id));
+      if(!counters[e.key]) continue;
+      base[e.key]=(base[e.key]??counters[e.key].base)+1; touched.add(e.key);
+    }
+    for(const k of touched) batch.update(F.doc(db,'users',uid,'counters',k),{base:base[k]});
+    batch.commit().catch(x=>say(x.message));
+  }
+  made.length=0; say('entries cleared');
+}
