@@ -25,6 +25,7 @@ A.onAuthStateChanged(auth,user=>{
       [['tetris','tetris 40 lines',967],['1d20','1d20 sessions',89],['2d20','2d20 sessions',45],['25m','25m sessions',5]]
         .forEach(([k,name,base])=>save('counters',k,{name,base}));
     }
+    if(!s.empty) seeded=true; // never re-add deleted defaults mid-session
     counters={}; s.forEach(d=>counters[d.id]=d.data()); render();
   },e=>say(e.message));
   F.onSnapshot(col('entries'),{includeMetadataChanges:true},s=>{
@@ -89,8 +90,8 @@ function render(){
   const pool=focus?lines.filter(l=>l.e.key===focus):lines;
   const found=q.length?pool.filter(l=>has(l.text+' '+l.e.device,q)):(focus||all?pool:pool.slice(-5));
   const rows=Object.entries(counters).map(([k,c])=>({k,c,
-    hit:k===typed||(q.length>0&&has(k+' '+c.name,q))}))
-    .filter(r=>focus?r.k===focus:(!q.length||r.hit||found.some(l=>l.e.key===r.k)))
+    hit:k===typed,match:has(k+' '+c.name,q)}))
+    .filter(r=>focus?r.k===focus:(!q.length||r.match||found.some(l=>l.e.key===r.k)))
     .sort((x,y)=>y.hit-x.hit||x.c.name.localeCompare(y.c.name));
   $('chips').replaceChildren(...rows.map(({k,c,hit})=>{
     const count=c.base+(n[k]||0), row=document.createElement('div');
@@ -102,7 +103,7 @@ function render(){
     row.append(main,button('✎',()=>editCounter(k,c.name,count)));
     return row;
   }));
-  $('back').hidden=!focus;
+  $('back').hidden=$('del').hidden=!focus;
   $('all').hidden=!!(focus||q.length);
   $('all').textContent=all?'show last 5':'show all entries';
   $('log').replaceChildren(...grouped(found).map(l=>{
@@ -111,6 +112,17 @@ function render(){
   }));
 }
 $('back').onclick=()=>{focus=null;render()};
+$('del').onclick=()=>{
+  const k=focus, own=entries.filter(e=>e.key===k);
+  if(!confirm(`Delete "${counters[k].name}" and its ${own.length} entries for good?`)) return;
+  for(let i=0;i<own.length;i+=400){
+    const batch=F.writeBatch(db);
+    own.slice(i,i+400).forEach(e=>batch.delete(F.doc(db,'users',uid,'entries',e.id)));
+    batch.commit().catch(x=>say(x.message));
+  }
+  F.deleteDoc(F.doc(db,'users',uid,'counters',k)).catch(x=>say(x.message));
+  focus=null; say('counter deleted'); render();
+};
 $('all').onclick=()=>{all=!all;render()};
 $('q').oninput=render;
 $('in').oninput=render;
