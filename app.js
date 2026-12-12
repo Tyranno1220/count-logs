@@ -37,6 +37,35 @@ A.onAuthStateChanged(auth,user=>{
 const stamp=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');
   return `${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
 
+const made=[], taps={};
+let open=null; // counter whose history is showing
+const words=v=>v.toLowerCase().split(/\s+/).filter(Boolean);
+const has=(text,q)=>q.every(w=>text.toLowerCase().includes(w));
+
+function entryLine(l){
+  const d=document.createElement('div');
+  d.className='e'; d.textContent=l.text+(l.e.pending?' *':'');
+  d.ondblclick=()=>editEntry(l.e);
+  return d;
+}
+function add(key,note=''){
+  const ref=F.doc(col('entries'));
+  made.push(ref.id);
+  F.setDoc(ref,{key,note,t:Date.now(),device}).catch(e=>say(e.message));
+  say(`+1 ${counters[key].name}`);
+}
+function undo(){
+  const id=made.pop();
+  if(!id) return say('nothing to undo');
+  F.deleteDoc(F.doc(db,'users',uid,'entries',id)).catch(e=>say(e.message));
+  say('undone');
+}
+// one tap: history. two quick taps: +1
+function tap(k){
+  if(taps[k]){ clearTimeout(taps[k]); delete taps[k]; return add(k); }
+  taps[k]=setTimeout(()=>{delete taps[k]; open=open===k?null:k; render()},300);
+}
+
 function render(){
   const n={};
   lines=entries.map(e=>{
@@ -44,25 +73,41 @@ function render(){
     n[e.key]=(n[e.key]||0)+1;
     return {e,text:`${stamp(e.t)} ${c.name} counting: ${c.base+n[e.key]}${e.note?' '+e.note:''}`};
   });
-  const rows=Object.entries(counters).map(([k,c])=>{
-    const count=c.base+(n[k]||0), row=document.createElement('div');
-    row.className='c';
-    row.append(
-      button(`${c.name} counting: ${count}  [${k}]`,()=>{$('in').value=k+' ';$('in').focus()}),
-      button('edit',()=>editCounter(k,c.name,count)));
-    return row;
-  });
-  $('chips').replaceChildren(...rows,button('+ new counter',newCounter));
-  const q=$('q').value.toLowerCase().split(/\s+/);
-  $('log').replaceChildren(...lines.filter(l=>q.every(w=>(l.text+' '+l.e.device).toLowerCase().includes(w)))
-    .reverse().map(l=>{
-      const d=document.createElement('div');
-      d.className='e'; d.textContent=l.text+(l.e.pending?' *':'');
-      d.ondblclick=()=>editEntry(l.e);
-      return d;
-    }));
+  const q=words($('q').value), typed=words($('in').value)[0];
+  const found=q.length?lines.filter(l=>has(l.text+' '+l.e.device,q)):lines.slice(-5);
+  const rows=Object.entries(counters).map(([k,c])=>({k,c,
+    hit:k===typed||(q.length>0&&has(k+' '+c.name,q))}))
+    .filter(r=>!q.length||r.hit||found.some(l=>l.e.key===r.k))
+    .sort((x,y)=>y.hit-x.hit||x.c.name.localeCompare(y.c.name));
+  $('chips').replaceChildren(...rows.map(({k,c,hit})=>{
+    const count=c.base+(n[k]||0), box=document.createElement('div'), row=document.createElement('div');
+    box.className=open===k?'box wide':'box'; row.className='c';
+    const main=button('',()=>tap(k));
+    if(hit){const m=document.createElement('b');m.textContent='> ';main.append(m)}
+    main.append(`${c.name}: ${count}`);
+    main.title=k;
+    row.append(main,button('✎',()=>editCounter(k,c.name,count)));
+    box.append(row);
+    if(open===k){
+      const h=document.createElement('div'); h.className='h';
+      const own=lines.filter(l=>l.e.key===k).reverse();
+      h.append(...own.map(entryLine));
+      if(!own.length) h.textContent='no entries yet';
+      box.append(h);
+    }
+    return box;
+  }));
+  $('log').replaceChildren(...[...found].reverse().map(entryLine));
 }
 $('q').oninput=render;
+$('in').oninput=render;
+$('new').onclick=newCounter;
+$('undo').onclick=undo;
+document.addEventListener('keydown',ev=>{
+  if((ev.ctrlKey||ev.metaKey)&&!ev.shiftKey&&ev.key.toLowerCase()==='z'&&!ev.target.value){
+    ev.preventDefault(); undo();
+  }
+});
 
 function button(text,fn){
   const b=document.createElement('button');
@@ -98,19 +143,20 @@ function editEntry(e){
 
 $('in').onkeydown=ev=>{
   if(ev.key!=='Enter') return;
-  const words=$('in').value.trim().split(/\s+/);
-  let key=words.shift().toLowerCase();
+  const parts=$('in').value.trim().split(/\s+/);
+  let key=parts.shift().toLowerCase();
   if(!key) return;
   if(key==='new'){ // new <key> <current count> <name>
-    const [k,num,...name]=words, id=(k||'').toLowerCase();
+    const [k,num,...name]=parts, id=(k||'').toLowerCase();
     if(!id||id.includes('/')||!/^\d+$/.test(num)) return say('use: new key count name');
     const logged=entries.filter(e=>e.key===id).length;
     save('counters',id,{name:name.join(' ')||counters[id]?.name||id,base:num-logged});
+    say('saved');
   } else {
     if(!counters[key]) return say(`no counter "${key}". make it: new ${key} 0 name`);
-    F.addDoc(col('entries'),{key,note:words.join(' '),t:Date.now(),device}).catch(e=>say(e.message));
+    add(key,parts.join(' '));
   }
-  $('in').value=''; say('');
+  $('in').value=''; render();
 };
 
 $('exp').onclick=()=>{
