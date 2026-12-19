@@ -20,13 +20,13 @@ input:focus,button:focus-visible{outline:1px solid #ddd}
 #chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px;margin:6px 0 14px;align-items:start;max-height:38vh;overflow-y:auto}
 .c{display:flex;gap:4px}
 .c button{padding:3px 8px;touch-action:manipulation;user-select:none}
-.c button:first-child{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c button:first-child{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere}
 b{color:#0f0}
 .e{padding:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .r{text-align:right}
 [hidden]{display:none!important}
 </style>
-<button id="login" hidden>sign in with Google</button>
+<button id="login" hidden>sign in with Google (sorry!)</button>
 <div id="app" hidden>
   <div class="row"><input id="in" placeholder="tetris" autocomplete="off" enterkeyhint="send">
     <button id="undo" title="undo">↶</button><button id="redo" title="redo">↷</button><button id="new" title="new counter">+</button></div>
