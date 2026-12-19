@@ -125,9 +125,24 @@ function render(){
 // count = number done so far; base absorbs the difference from logged entries
 function editCounter(k,oldName,oldCount){
   const name=prompt('full name (without "counting")',oldName); if(name===null) return;
+  const short=prompt('short phrase to type',k); if(short===null) return;
   const num=prompt('count now',oldCount); if(num===null) return;
   if(!/^\d+$/.test(num.trim())) return say('the count must be a whole number');
-  save('counters',k,{...counters[k],name:name.trim()||oldName,base:Number(num)-entries.filter(e=>e.key===k).length});
+  const nk=short.trim().toLowerCase()||k;
+  const own=entries.filter(e=>e.key===k);
+  const data={...counters[k],name:name.trim()||oldName,base:Number(num)-own.length};
+  if(nk===k) return save('counters',k,data);
+  if(counters[nk]||/[\s\/]/.test(nk)) return say('pick an unused single word');
+  // rename: new counter doc, re-file every entry under it, then remove the old one
+  for(let i=0;i<Math.max(own.length,1);i+=400){
+    const batch=F.writeBatch(db);
+    if(i===0) batch.set(ref('counters',nk),data);
+    own.slice(i,i+400).forEach(e=>batch.update(ref('entries',e.id),{key:nk}));
+    if(i+400>=own.length) batch.delete(ref('counters',k));
+    batch.commit().catch(x=>say(x.message));
+  }
+  if(focus===k) focus=nk;
+  made.length=0; undone.length=0; render();
 }
 function newCounter(){
   const name=prompt('full name of the new counter',$('in').value.trim()); if(!name||!name.trim()) return;
