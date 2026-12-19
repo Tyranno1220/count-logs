@@ -98,17 +98,20 @@ function render(){
     recent:(a,b)=>(last[b]||0)-(last[a]||0), count:(a,b)=>count(b)-count(a)}[SORTS[sortMode]];
   const keys=Object.keys(counters)
     .filter(k=>focus?k===focus:q.length?(has(k+' '+counters[k].name,q)||found.some(l=>l.e.key===k)):(hits.includes(k)||!!counters[k].archived===showArch))
-    .sort((a,b)=>hits.includes(b)-hits.includes(a)||cmp(a,b));
+    .sort((a,b)=>hits.includes(b)-hits.includes(a)||!!counters[b].pinned-!!counters[a].pinned||cmp(a,b));
   $('chips').replaceChildren(...keys.map(k=>{
     const c=counters[k], row=document.createElement('div'), main=button('',()=>tap(k),k);
     row.className='c';
     if(hits.includes(k)){const m=document.createElement('b');m.textContent='> ';main.append(m)}
-    main.append(`${c.name}: ${count(k)}`);
+    main.append(`${c.pinned?'^ ':''}${c.name}: ${count(k)}`);
     row.append(main,button('+',()=>add(k),'+1'),button('✎',()=>editCounter(k,c.name,count(k))));
     return row;
   }));
-  $('back').hidden=$('del').hidden=$('archive').hidden=!focus;
-  if(focus) $('archive').textContent=counters[focus].archived?'unarchive':'archive';
+  $('back').hidden=$('del').hidden=$('archive').hidden=$('pin').hidden=!focus;
+  if(focus){
+    $('archive').textContent=counters[focus].archived?'unarchive':'archive';
+    $('pin').textContent=counters[focus].pinned?'unpin':'pin';
+  }
   const na=Object.values(counters).filter(c=>c.archived).length;
   $('archview').hidden=!!focus||(!na&&!showArch);
   $('archview').textContent=showArch?'← counts':`archive (${na})`;
@@ -185,6 +188,10 @@ $('archive').onclick=()=>{
   const k=focus;
   F.updateDoc(ref('counters',k),{archived:!counters[k].archived}).catch(e=>say(e.message));
   focus=null; render();
+};
+$('pin').onclick=()=>{
+  const k=focus;
+  F.updateDoc(ref('counters',k),{pinned:!counters[k].pinned}).catch(e=>say(e.message));
 };
 $('archview').onclick=()=>{showArch=!showArch;render()};
 $('all').onclick=()=>{all=!all;render()};
