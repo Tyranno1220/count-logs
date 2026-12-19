@@ -12,30 +12,31 @@
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:720px;padding:16px;background:#000;color:#ddd;font:17px/1.5 Inconsolata,monospace}
 input,button{font:inherit;color:inherit;background:#000;border:1px solid #333;border-radius:2px;padding:8px 10px}
-input{width:100%;margin:6px 0}
+button:disabled{opacity:.3}
 input:focus,button:focus-visible{outline:1px solid #ddd}
-#chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px;margin:6px 0 14px;align-items:start}
-.wide{grid-column:1/-1}
+.row{display:flex;gap:4px;margin:6px 0}
+.row input{flex:1;min-width:0}
+#msg{color:#999;min-height:1.5em}
+#chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px;margin:6px 0 14px;align-items:start;max-height:38vh;overflow-y:auto}
 .c{display:flex;gap:4px}
 .c button{padding:3px 8px;touch-action:manipulation;user-select:none}
-.c button:first-child{flex:1;text-align:left}
-.h{max-height:40vh;overflow:auto;padding:4px 8px}
+.c button:first-child{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 b{color:#0f0}
 .e{padding:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}
-#msg{color:#999;min-height:1.5em}
+.r{text-align:right}
 [hidden]{display:none!important}
 </style>
-<button id="login" hidden>sign in with Google (sowwry)</button>
+<button id="login" hidden>sign in with Google</button>
 <div id="app" hidden>
-  <input id="in" placeholder="tetris ..." autocomplete="off" enterkeyhint="send">
+  <div class="row"><input id="in" placeholder="tetris" autocomplete="off" enterkeyhint="send">
+    <button id="undo" title="undo">↶</button><button id="redo" title="redo">↷</button><button id="new" title="new counter">+</button></div>
   <div id="msg"></div>
-  <button id="new">+ new count</button> <button id="undo">undo</button>
-  <input id="q" type="search" placeholder="search">
-  <button id="back" hidden>← all counts</button> <button id="del" hidden>delete count</button>
+  <div class="row"><input id="q" type="search" placeholder="search"><button id="sort" title="sort"></button><button id="archview" hidden></button></div>
+  <button id="back" hidden>← all counts</button> <button id="archive" hidden>archive</button> <button id="del" hidden>delete counter</button>
   <div id="chips"></div>
   <div id="log"></div>
   <p><button id="all">show all entries</button></p>
-  <p><button id="explogs">export logs</button> <button id="expcounts">export counts</button></p>
+  <div class="r"><span id="menu" hidden><button id="copylogs">copy logs</button> <button id="savelogs">save logs</button> <button id="copycounts">copy counts</button> <button id="savecounts">save counts</button></span> <button id="exp">export</button></div>
 </div>
 <script type="module" src="app.js"></script>
 </html>
